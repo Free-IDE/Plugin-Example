@@ -4,7 +4,7 @@ This standalone native plugin contributes **Left counter** and **Right counter**
 
 Use the FreeIDE plugin SDK ZIP for the host version and platform you are targeting. Extract it and set `FREEIDE_PLUGIN_SDK` to the directory containing `cpp-abi.txt`, `PluginKit.cmake`, and `pack_fpk.py`. The Android SDK ZIP also contains the shared runtime needed at link time. Use `sdk.json` to check the HuxerUI version, build configuration, and Android NDK version.
 
-If you build FreeIDE from source, build its `FreeIDE-plugin-sdk` target to generate the same SDK files. The published 0.1.0 example packages are available from the [FreeIDE release](https://github.com/12zhan/FreeIDE/releases/tag/plugin-side-panel-v0.1.0).
+If you build [FreeIDE](https://github.com/Free-IDE/FreeIDE) from source, build its `FreeIDE-plugin-sdk` target to generate the same SDK files. Download the 0.1.0 example packages from [this repository’s Releases](https://github.com/Free-IDE/plugin-side-panel/releases/tag/v0.1.0).
 
 ## Windows x64
 
