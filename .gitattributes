@@ -1,0 +1,2 @@
+# Preserve the byte-pinned released SDK packer, including its CRLF line endings.
+tools/vendor/pack_fpk.py -text whitespace=cr-at-eol

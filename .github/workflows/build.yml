@@ -1,0 +1,68 @@
+name: Independent SDK build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows-x86_64
+            huxerui_platform: windows
+          - os: ubuntu-24.04
+            platform: android-arm64
+            huxerui_platform: android
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - uses: android-actions/setup-android@v3
+        if: matrix.platform == 'android-arm64'
+      - name: Install exact NDK
+        if: matrix.platform == 'android-arm64'
+        run: sdkmanager 'ndk;29.0.14206865'
+      - uses: mcpp-community/setup-mcpp@v1.0.1
+        with:
+          version: '2026.11.27.1'
+          xlings-version: '2026.12.5.1'
+          cache: 'false'
+      - name: Install HuxerUI 0.5.5 SDK
+        run: bash .github/scripts/setup_huxerui.sh '${{ matrix.huxerui_platform }}'
+      - name: Fetch checksum-pinned released FreeIDE SDK
+        run: python tools/plugin.py fetch '${{ matrix.platform }}' .sdk
+      - name: Test released packer and build package
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -v
+          sdk="$PWD/.sdk/FreeIDE-plugin-sdk-0.1.0-$PLATFORM"
+          if [[ "$PLATFORM" == android-arm64 ]]; then
+            python tools/plugin.py build "$PLATFORM" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
+              --ndk "$ANDROID_HOME/ndk/29.0.14206865" --build-dir build --output dist
+          else
+            python tools/plugin.py build "$PLATFORM" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
+              --build-dir build --output dist
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

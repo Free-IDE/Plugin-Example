@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "repository": "Free-IDE/FreeIDE",
+  "tag": "v0.1.0",
+  "freeide_version": "0.1.0",
+  "huxerui_version": "0.5.5",
+  "platforms": {
+    "windows-x86_64": {
+      "asset": "FreeIDE-plugin-sdk-0.1.0-windows-x86_64.zip",
+      "sha256": "1506c2df2a2590c833996854235f2f145452e35c040af31cc2eeb8b01b46e584",
+      "target": "windows-x86_64-msvc",
+      "configuration": "Release",
+      "cpp_abi": "release-0.5.5:msvc=143:iterators=0:dynamic-crt"
+    },
+    "android-arm64": {
+      "asset": "FreeIDE-plugin-sdk-0.1.0-android-arm64.zip",
+      "sha256": "772a2abb05521ef8799b7fc7bc30014be02a2a128b9a616921311c86b4479433",
+      "target": "android-arm64-v8a",
+      "configuration": "RelWithDebInfo",
+      "cpp_abi": "android-15f57a4f4698df409318d69c-29.0-arm64-v8a-release:libc++=1",
+      "android": {
+        "abi": "arm64-v8a",
+        "ndk_version": "29.0.14206865",
+        "platform": "android-23",
+        "stl": "c++_shared"
+      }
+    }
+  }
+}

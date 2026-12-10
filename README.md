@@ -1,49 +1,51 @@
-# FreeIDE side panel example
+# FreeIDE Plugin Example
 
-This standalone native plugin contributes **Left counter** and **Right counter** to the FreeIDE workbench. Each mount owns an independent counter. Use **Add one** and **Reset** to exercise native HuxerUI controls. The package declares two factories at the same extension point and demonstrates the default glyph on the right panel.
+An independent native plugin example for [FreeIDE](https://github.com/Free-IDE/FreeIDE). The repository is [Free-IDE/Plugin-Example](https://github.com/Free-IDE/Plugin-Example); an existing local checkout may still be named `FreeIDE-Plugin-SidePanel`.
 
-Use the FreeIDE plugin SDK ZIP for the host version and platform you are targeting. Extract it and set `FREEIDE_PLUGIN_SDK` to the directory containing `cpp-abi.txt`, `PluginKit.cmake`, and `pack_fpk.py`. The Android SDK ZIP also contains the shared runtime needed at link time. Use `sdk.json` to check the HuxerUI version, build configuration, and Android NDK version.
+The plugin contributes **Left counter** and **Right counter** to the workbench. Each mount owns its own counter. **Add one** and **Reset** demonstrate HuxerUI controls, reactive state, two factories at one extension point, and a default glyph on the right panel. The existing example intentionally exports null activation/deactivation hooks.
 
-If you build [FreeIDE](https://github.com/Free-IDE/FreeIDE) from source, build its `FreeIDE-plugin-sdk` target to generate the same SDK files. Download the 0.1.0 example packages from [this repository’s Releases](https://github.com/Free-IDE/plugin-side-panel/releases/tag/v0.1.0).
+Start with [the developer guide](docs/development.md) for compatibility, lifecycle, UI/custom drawing, project context, file handlers, icon themes, debugging, packaging, and release boundaries. AI coding agents should read [AGENTS.md](AGENTS.md) first. [Compiled API recipes](examples/api_recipes.cpp) supplement the runnable [counter](side_panel.cpp).
 
-## Windows x64
+## Build independently
 
-Run from this repository root. Use CMake 3.24 or newer and the same MSVC-ABI toolchain, shared HuxerUI SDK, and configuration as the host.
+Use Python 3.10+, CMake 3.24+, the released FreeIDE plugin SDK ZIP, and HuxerUI 0.5.5. No FreeIDE source checkout, host build, marketplace service, or other plugin is needed. [sdk-lock.json](sdk-lock.json) pins the actual v0.1.0 ZIPs and their SHA-256 digests. The tooling checks the archive, `sdk.json`, ABI stamp, HuxerUI version, NDK, and final manifest.
+
+Run from this repository root. The SDK destination must not exist; package outputs are exclusive and will not replace existing FPKs.
+
+Windows x64, with Visual Studio 2022/MSVC v143 and shared HuxerUI SDK:
 
 ```powershell
-$sdk = 'C:/path/to/extracted-freeide-plugin-sdk'
-cmake -S . -B build/windows-side-panel `
-  -G "Visual Studio 17 2022" -A x64 `
-  -DHUXERUI_HOME=C:/path/to/huxerui-sdk `
-  -DFREEIDE_PLUGIN_SDK="$sdk"
-cmake --build build/windows-side-panel --config Release --target freeide-side-panel-package
-python "$sdk/pack_fpk.py" build/windows-side-panel/packages/freeide-side-panel/Release side-panel-windows.fpk
+python tools/plugin.py fetch windows-x86_64 .sdk
+python tools/plugin.py build windows-x86_64 `
+  --sdk .sdk/FreeIDE-plugin-sdk-0.1.0-windows-x86_64 `
+  --huxerui C:/path/to/huxerui-sdk-0.5.5 `
+  --build-dir build-windows --output dist
 ```
 
-## Android
-
-Use the host's NDK, Android platform level, ABI, HuxerUI SDK, and CMake configuration. Android plugins require `ANDROID_STL=c++_shared`. This example targets arm64 with API 23 and the host's `RelWithDebInfo` configuration.
+Android arm64, with Ninja, HuxerUI 0.5.5 SDK including Android files, and NDK 29.0.14206865:
 
 ```sh
-sdk=/path/to/extracted-freeide-plugin-sdk
-cmake -S . -B build/android-side-panel -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=/path/to/ndk/build/cmake/android.toolchain.cmake \
-  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 -DANDROID_STL=c++_shared \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  -DHUXERUI_HOME=/path/to/huxerui-sdk \
-  -DFREEIDE_PLUGIN_SDK="$sdk"
-cmake --build build/android-side-panel --target freeide-side-panel-package
-python3 "$sdk/pack_fpk.py" build/android-side-panel/packages/freeide-side-panel/RelWithDebInfo side-panel-android.fpk
+python3 tools/plugin.py fetch android-arm64 .sdk
+python3 tools/plugin.py build android-arm64 \
+  --sdk .sdk/FreeIDE-plugin-sdk-0.1.0-android-arm64 \
+  --huxerui /path/to/huxerui-sdk-0.5.5 \
+  --ndk /path/to/android-sdk/ndk/29.0.14206865 \
+  --build-dir build-android --output dist
 ```
 
-To target `x86_64`, use that ABI and the corresponding host SDK output.
+Use separate fetch destinations when fetching both platforms. Android builds use `arm64-v8a`, `android-23`, `c++_shared`, and `RelWithDebInfo`; Windows uses `Release`. The output is a platform-specific `.fpk` and a `.provenance.json` recording source commit, dirty state, SDK checksum and metadata, tools, and package SHA-256. The scripts never build the host. Direct CMake instructions and packaging details are in [the guide](docs/development.md).
 
-## Install and try it
+## Install and verify
 
-Open **File actions → Plugins → Install plugin…**, choose the `.fpk` for your platform, and approve it. Open both counters and increment each independently. Disable or remove the package with a panel open to exercise detachment.
+In the matching FreeIDE host, open **File actions → Plugins → Install plugin…**, choose the `.fpk`, and approve it. Native plugins execute inside the host process with its permissions. Open both counters and increment each independently. Disable or remove the package with a panel open to exercise detachment. Test restart/update and incompatible-package rejection before distributing a plugin.
 
-## Author a panel
+## CI and releases
 
-Implement `freeide::plugins::SidePanel` from `freeide_side_panel.h` in the extracted FreeIDE plugin SDK. Its `Content()` method returns a HuxerUI view on the UI thread. Put panel state in the instance or view. The host retains the extension handle for the lifetime of the mounted view and its callbacks.
+```sh
+python3 tools/plugin.py validate
+python3 -m unittest discover -s tests -v
+```
 
-In [plugin.json.in](plugin.json.in), declare one `freeide.side-panels` entry per `BindExtension` call and keep those entries in binding order. Each entry needs a package-local `id`, a nonempty single-line `title` of at most 128 UTF-8 bytes, and a `side` of `left` or `right`. Panel IDs and optional `icon` names start with a lowercase ASCII letter or digit and use lowercase ASCII letters, digits, periods, underscores, or hyphens. The `icon` value is a host glyph hint. Omission and unrecognized hints use a default glyph.
+These offline checks validate example metadata and exercise a byte-pinned copy of the released packer, including rejection cases. CI separately builds Windows x64 and Android arm64 using released SDK ZIPs; it never checks out FreeIDE. Both builds also compile the documentation recipes.
+
+The tag workflow validates `v<project version>`, builds both packages, checks package contents and provenance against the tag commit, and creates **a new draft release** with uploaded-byte verification and `SHA256SUMS`. It refuses any existing release, including drafts, and never overwrites assets. See [release instructions](docs/development.md#releasing) before making a tag. A workflow build does not prove GUI behavior; complete host tests and review the draft before publishing. No release is created by editing or running the offline checks locally.

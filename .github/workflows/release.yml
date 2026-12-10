@@ -1,0 +1,57 @@
+name: Draft plugin release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate tag against project version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python tools/plugin.py validate --tag "$TAG"
+      - run: python -m unittest discover -s tests -v
+  packages:
+    needs: validate
+    uses: ./.github/workflows/build.yml
+  draft:
+    needs: packages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: plugin-*
+          path: dist
+          merge-multiple: true
+      - name: Verify complete release input and source identity
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python tools/plugin.py release-check dist --tag "$TAG" --commit "$(git rev-parse HEAD)"
+      - name: Create a new draft, upload and read back assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: python tools/draft_release.py "$TAG" dist
