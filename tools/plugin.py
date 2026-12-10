@@ -231,6 +231,9 @@ def main():
     make.add_argument("--toolchain", type=Path)
     make.add_argument("--build-dir", type=Path, default=ROOT / "build")
     make.add_argument("--output", type=Path, default=ROOT / "dist")
+    combine = commands.add_parser("combine", help="Preview only: schema-2 FPK for the next FreeIDE reader")
+    combine.add_argument("output", type=Path)
+    combine.add_argument("package_dirs", type=Path, nargs="+")
     release = commands.add_parser("release-check")
     release.add_argument("directory", type=Path)
     release.add_argument("--tag", required=True)
@@ -242,6 +245,10 @@ def main():
         fetch(args.platform, args.destination)
     elif args.command == "build":
         build(args)
+    elif args.command == "combine":
+        from multiplatform_pack import combine
+        combine(args.output, args.package_dirs)
+        print("Preview schema-2 bundle; requires the next FreeIDE reader, not released v0.1.0")
     else:
         release_check(args.directory, args.tag, args.commit)
 

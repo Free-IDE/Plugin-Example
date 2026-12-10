@@ -14,6 +14,8 @@ This repository is the independent `Free-IDE/Plugin-Example` native plugin examp
 
 Only the released FreeIDE SDK and matching HuxerUI are plugin dependencies. Do not clone, add a submodule, build, or link against the FreeIDE host checkout. Never fetch another plugin to satisfy this example. Use [the tooling](tools/plugin.py) to fetch checksum-pinned FreeIDE v0.1.0 SDK ZIPs and verify metadata before building.
 
+The optional schema-2 multi-platform preview uses the separate [preview packer](tools/multiplatform_pack.py) and [manual workflow](.github/workflows/multiplatform-preview.yml). It requires the next reader and is not supported by released v0.1.0. Keep SDK pins, the released packer fixture and production tag semantics unchanged. Combine generated package directories only when common metadata, resources and notices match; never relabel ABI identities. The manual workflow may safely aggregate verified legacy build FPKs with [the bounded extraction tool](tools/multiplatform_preview.py); it must not publish a release.
+
 The current matrix is Windows x64 MSVC-compatible v143, shared CRT/HuxerUI, Release; and Android arm64-v8a, NDK 29.0.14206865, android-23, c++_shared, RelWithDebInfo. Both use HuxerUI 0.5.5. Do not hardcode these ABI values into future SDKs: update the lock only after inspecting a real release. Each build enables compile checks for documented drawing, theme, project-context and hook signatures.
 
 ## Verification and handoff

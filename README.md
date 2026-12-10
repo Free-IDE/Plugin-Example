@@ -35,6 +35,20 @@ python3 tools/plugin.py build android-arm64 \
 
 Use separate fetch destinations when fetching both platforms. Android builds use `arm64-v8a`, `android-23`, `c++_shared`, and `RelWithDebInfo`; Windows uses `Release`. The output is a platform-specific `.fpk` and a `.provenance.json` recording source commit, dirty state, SDK checksum and metadata, tools, and package SHA-256. The scripts never build the host. Direct CMake instructions and packaging details are in [the guide](docs/development.md).
 
+## Optional multi-platform preview
+
+A separate **unreleased preview** path combines the two generated package directories into one schema-2 `.fpk`. It requires the next FreeIDE reader; **FreeIDE v0.1.0 cannot install this bundle**. The released SDK builds and ABI checks above remain the source of each native module. No SDK upgrade or new ABI is implied.
+
+```sh
+python3 tools/plugin.py combine dist/side-panel-multiplatform-preview.fpk \
+  build-windows/packages/freeide-side-panel/Release \
+  build-android/packages/freeide-side-panel/RelWithDebInfo
+```
+
+Create the output parent directory first. Both package directories must have identical common plugin metadata, resources and license notices. The preview has one common manifest and an `artifacts` array with exact `target`, `cpp_abi` and `module` for each build; the next reader selects the unique matching artifact automatically. See [preview packaging](docs/development.md#multi-platform-preview-next-reader-only) for the format, constraints and offline checks.
+
+The manual [Multi-platform FPK preview workflow](.github/workflows/multiplatform-preview.yml) reuses the existing Windows/Android builds, verifies their same-run provenance, safely extracts their bounded FPKs, and uploads one combined preview FPK with provenance and checksums as a workflow artifact. It creates no GitHub Release. The tag workflow continues to create a draft containing two legacy platform-specific packages for released clients.
+
 ## Install and verify
 
 In the matching FreeIDE host, open **File actions → Plugins → Install plugin…**, choose the `.fpk`, and approve it. Native plugins execute inside the host process with its permissions. Open both counters and increment each independently. Disable or remove the package with a panel open to exercise detachment. Test restart/update and incompatible-package rejection before distributing a plugin.

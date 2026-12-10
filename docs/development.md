@@ -11,7 +11,7 @@ This guide describes FreeIDE v0.1.0's actual released SDK. Use [the lock](../sdk
 
 Both SDKs specify HuxerUI 0.5.5. Android additionally specifies NDK `29.0.14206865`, platform `android-23`, ABI `arm64-v8a`, and STL `c++_shared`. Match all of these. The Android runtime in the released FreeIDE SDK is the link-time shared owner of HuxerUI state; do not rebuild it or put a private copy of HuxerUI into the plugin. Windows requires the shared HuxerUI SDK, compatible MSVC v143 STL ABI, iterator level 0, and dynamic CRT. A Debug plugin cannot be relabeled Release.
 
-The host checks target, C++ ABI, contracts, and shared runtime identity. An `.fpk` for one platform cannot serve another. SDK metadata records a FreeIDE version, but the runtime manifest has no supported `host_version`, min/max host-version fields, dependency installation/resolution, or plugin-to-plugin dependency mechanism. Distribution listings can record tested versions; that is not runtime enforcement. Do not invent fields to imply otherwise. General PluginKit worker/service capabilities do not mean FreeIDE registers them: the three current extension points run `in_process`.
+The released host checks target, C++ ABI, contracts, and shared runtime identity. A schema-1 `.fpk` for one platform cannot serve another. The optional [schema-2 preview](#multi-platform-preview-next-reader-only) packages multiple exact target/ABI builds for a future reader; released v0.1.0 does not support that format. SDK metadata records a FreeIDE version, but the runtime manifest has no supported `host_version`, min/max host-version fields, dependency installation/resolution, or plugin-to-plugin dependency mechanism. Distribution listings can record tested versions; that is not runtime enforcement. Do not invent fields to imply otherwise. General PluginKit worker/service capabilities do not mean FreeIDE registers them: the three current extension points run `in_process`.
 
 ## Manifest and factory order
 
@@ -85,6 +85,28 @@ python3 /path/to/extracted-freeide-sdk/pack_fpk.py \
 ```
 
 The generated directory has root `plugin.json`, exactly one native `plugin.dll`/`plugin.so`, example license, and PluginKit notice; resources are optional in general. Pack the generated directory, not an arbitrary build directory. Do not put SDK runtimes, host binaries, debug symbols, or extra libraries into this example's FPK. The SDK packer requires `.fpk` output outside the input directory, refuses existing output, rejects unexpected entries/symlinks, and enforces size/count limits. Its JSON-object check alone is not full host manifest validation: the wrapper verifies exact metadata and actual host installation remains necessary. Keep optional symbols as separate debug artifacts.
+
+## Multi-platform preview (next reader only)
+
+This is an opt-in packaging preview for the next FreeIDE reader, **not a feature of the released v0.1.0 SDK or host**. Continue building each platform with the checksum-pinned SDK and original schema-1 manifest. Keep the exact target/ABI checks and the compile-time assertion. [The preview packer](../tools/multiplatform_pack.py) is a separately reviewed snapshot of the unreleased FreeIDE packer, distributed here under the [upstream MIT license](../tools/vendor/LICENSE-FreeIDE.txt); builds do not import a host checkout. [The released packer fixture](../tools/vendor/pack_fpk.py) and its byte pin remain unchanged.
+
+After both builds, create a fresh output parent and combine their **generated package directories**:
+
+```sh
+python3 tools/plugin.py combine dist/side-panel-multiplatform-preview.fpk \
+  build-windows/packages/freeide-side-panel/Release \
+  build-android/packages/freeide-side-panel/RelWithDebInfo
+```
+
+The output contains one root `plugin.json` with `schema_version: 2`, common `id`, `version`, `execution_modes`, `extensions` and optional `settings`. Root `target`/`cpp_abi` are replaced by an `artifacts` array. Each entry contains exactly `target`, `cpp_abi` and a relative `module` path under `modules/`; each native binary retains its build's exact identity and bytes. Artifact order follows input order. The next reader selects the unique artifact matching its exact target and C++ ABI, and rejects missing or ambiguous matches. Never relabel one build to satisfy another host.
+
+Combining requires equal common JSON metadata (including extension/factory order and settings), byte-identical resource trees and license notices, and matching directory spelling/types including empty resource directories. Platform-only notices or resources must be reconciled into the same complete shared tree before combining; do not drop notices to make equality pass. The example's own license and PluginKit notices must match on Windows and Android. Duplicate target/ABI pairs, unsafe/aliased paths, symlinks/junctions, unexpected entries, missing or empty modules, oversized manifests and archives are rejected. Output must be a new `.fpk` outside every input directory. Limits are 64 KiB manifest, 64 MiB per native module, 128 MiB archive/individual other file, 384 MiB expanded total and 8192 entries. Combining does not prove the binaries load or that extensions are safe.
+
+[The manual preview workflow](../.github/workflows/multiplatform-preview.yml) is triggered only with `workflow_dispatch`. It calls the unchanged [independent build workflow](../.github/workflows/build.yml) for both released SDK variants. Its [aggregation tool](../tools/multiplatform_preview.py) requires exactly the two legacy FPK/provenance pairs, checks package digests, clean source commit, repository, same workflow run, locked SDK metadata and exact manifest, and extracts only the four expected regular root files to temporary directories after checking ZIP paths, duplicates, encryption, types and size limits. It never uses unrestricted `extractall`. The combiner then enforces common notices; the output is checked again for schema, module identity/bytes and notices.
+
+The final `plugin-multiplatform-preview-next-reader-only` workflow artifact contains **one combined FPK**, its preview provenance, and `SHA256SUMS`; intermediate per-platform workflow artifacts remain available for diagnosis. Provenance records both original build reports and hashes, the combined manifest/hash, and combiner hash. It is build metadata, not a cryptographic attestation. There are no write permissions, tags or GitHub Releases in this manual workflow. It does not change the production tag workflow, which still makes a new draft with two schema-1 packages. Do not publish the preview as a replacement for historical v0.1.0 assets. Test install/selection/activation/update/rejection with the actual next reader before future distribution.
+
+[Offline preview tests](../tests/test_multiplatform.py) cover roundtrip artifacts/resources, equality and ambiguity rejection, output exclusivity, unsafe paths/links/JSON, same-run/source/SDK provenance gates and bounded extraction attacks. Fixture modules are not executable; these tests do not establish runtime compatibility.
 
 ## Debug and verify
 
