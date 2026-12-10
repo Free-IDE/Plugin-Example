@@ -34,6 +34,8 @@ jobs:
         if: runner.os == 'Windows'
       - uses: android-actions/setup-android@v3
         if: matrix.platform == 'android-arm64'
+        with:
+          packages: platform-tools
       - name: Install exact NDK
         if: matrix.platform == 'android-arm64'
         run: sdkmanager 'ndk;29.0.14206865'
@@ -48,16 +50,16 @@ jobs:
         run: python tools/plugin.py fetch '${{ matrix.platform }}' .sdk
       - name: Test released packer and build package
         env:
-          PLATFORM: ${{ matrix.platform }}
+          PLUGIN_TARGET: ${{ matrix.platform }}
         run: |
           set -euo pipefail
           python -m unittest discover -s tests -v
-          sdk="$PWD/.sdk/FreeIDE-plugin-sdk-0.1.0-$PLATFORM"
-          if [[ "$PLATFORM" == android-arm64 ]]; then
-            python tools/plugin.py build "$PLATFORM" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
+          sdk="$PWD/.sdk/FreeIDE-plugin-sdk-0.1.0-$PLUGIN_TARGET"
+          if [[ "$PLUGIN_TARGET" == android-arm64 ]]; then
+            python tools/plugin.py build "$PLUGIN_TARGET" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
               --ndk "$ANDROID_HOME/ndk/29.0.14206865" --build-dir build --output dist
           else
-            python tools/plugin.py build "$PLATFORM" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
+            python tools/plugin.py build "$PLUGIN_TARGET" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
               --build-dir build --output dist
           fi
       - uses: actions/upload-artifact@v4
