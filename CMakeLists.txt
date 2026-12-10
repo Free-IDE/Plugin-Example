@@ -32,19 +32,26 @@ if (FREEIDE_BUILD_DOC_EXAMPLES)
 endif ()
 
 get_target_property(package_directory freeide-side-panel HPK_PACKAGE_DIRECTORY)
+# Release SDKs and Git checkouts may use different native text line endings.
+# Generate the same UTF-8 notice bytes on both platforms before packaging.
+set(normalized_notices "${CMAKE_CURRENT_BINARY_DIR}/shared-notices")
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${normalized_notices}/LICENSE"
+    @ONLY NEWLINE_STYLE UNIX)
+configure_file("${FREEIDE_PLUGIN_SDK}/LICENSE-Lib-PluginKit.txt" "${normalized_notices}/LICENSE-Lib-PluginKit.txt"
+    @ONLY NEWLINE_STYLE UNIX)
 add_custom_command(OUTPUT "${package_directory}/LICENSE"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${package_directory}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${normalized_notices}/LICENSE"
         "${package_directory}/LICENSE"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
+    DEPENDS "${normalized_notices}/LICENSE"
     VERBATIM)
 add_custom_target(freeide-side-panel-own-license DEPENDS "${package_directory}/LICENSE")
 add_dependencies(freeide-side-panel-package freeide-side-panel-own-license)
 add_custom_command(OUTPUT "${package_directory}/LICENSE-Lib-PluginKit.txt"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${package_directory}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${FREEIDE_PLUGIN_SDK}/LICENSE-Lib-PluginKit.txt"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${normalized_notices}/LICENSE-Lib-PluginKit.txt"
         "${package_directory}/LICENSE-Lib-PluginKit.txt"
-    DEPENDS "${FREEIDE_PLUGIN_SDK}/LICENSE-Lib-PluginKit.txt"
+    DEPENDS "${normalized_notices}/LICENSE-Lib-PluginKit.txt"
     VERBATIM)
 add_custom_target(freeide-side-panel-license DEPENDS "${package_directory}/LICENSE-Lib-PluginKit.txt")
 add_dependencies(freeide-side-panel-package freeide-side-panel-license)
