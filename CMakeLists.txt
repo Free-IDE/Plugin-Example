@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(FreeIDESidePanelPlugin VERSION 0.1.0 LANGUAGES CXX)
+project(FreeIDESidePanelPlugin VERSION 0.2.0 LANGUAGES CXX)
 
 set(HUXERUI_HOME "$ENV{HUXERUI_HOME}" CACHE PATH "HuxerUI SDK directory")
 if (ANDROID)
@@ -11,7 +11,7 @@ else ()
 endif ()
 
 set(FREEIDE_PLUGIN_SDK "" CACHE PATH "FreeIDE plugin SDK directory for the selected build configuration")
-foreach (sdk_file IN ITEMS PluginKit.cmake freeide_side_panel.h cpp-abi.txt LICENSE-Lib-PluginKit.txt)
+foreach (sdk_file IN ITEMS PluginKit.cmake freeide_side_panel.h freeide_contract_identity.h cpp-abi.txt LICENSE-Lib-PluginKit.txt)
     if (NOT EXISTS "${FREEIDE_PLUGIN_SDK}/${sdk_file}")
         message(FATAL_ERROR "Set FREEIDE_PLUGIN_SDK to the extracted released SDK directory containing ${sdk_file}")
     endif ()

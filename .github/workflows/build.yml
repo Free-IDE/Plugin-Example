@@ -1,7 +1,20 @@
-name: Independent SDK build
+name: Independent native SDK build
 
 on:
   workflow_call:
+    inputs:
+      windows_sdk_url:
+        type: string
+        required: true
+      windows_sdk_sha256:
+        type: string
+        required: true
+      android_sdk_url:
+        type: string
+        required: true
+      android_sdk_sha256:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -17,9 +30,11 @@ jobs:
           - os: windows-2022
             platform: windows-x86_64
             huxerui_platform: windows
+            configuration: Release
           - os: ubuntu-24.04
             platform: android-arm64
             huxerui_platform: android
+            configuration: RelWithDebInfo
     defaults:
       run:
         shell: bash
@@ -36,7 +51,7 @@ jobs:
         if: matrix.platform == 'android-arm64'
         with:
           packages: platform-tools
-      - name: Install exact NDK
+      - name: Install SDK NDK
         if: matrix.platform == 'android-arm64'
         run: sdkmanager 'ndk;29.0.14206865'
       - uses: mcpp-community/setup-mcpp@v1.0.1
@@ -46,25 +61,37 @@ jobs:
           cache: 'false'
       - name: Install HuxerUI 0.5.5 SDK
         run: bash .github/scripts/setup_huxerui.sh '${{ matrix.huxerui_platform }}'
-      - name: Fetch checksum-pinned released FreeIDE SDK
-        run: python tools/plugin.py fetch '${{ matrix.platform }}' .sdk
-      - name: Test released packer and build package
+      - name: Fetch explicitly checksummed native SDK and build directory
         env:
           PLUGIN_TARGET: ${{ matrix.platform }}
+          WINDOWS_URL: ${{ inputs.windows_sdk_url }}
+          WINDOWS_SHA: ${{ inputs.windows_sdk_sha256 }}
+          ANDROID_URL: ${{ inputs.android_sdk_url }}
+          ANDROID_SHA: ${{ inputs.android_sdk_sha256 }}
         run: |
           set -euo pipefail
-          python -m unittest discover -s tests -v
-          sdk="$PWD/.sdk/FreeIDE-plugin-sdk-0.1.0-$PLUGIN_TARGET"
+          if [[ "$PLUGIN_TARGET" == android-arm64 ]]; then
+            python tools/plugin.py fetch --url "$ANDROID_URL" --sha256 "$ANDROID_SHA" .sdk
+          else
+            python tools/plugin.py fetch --url "$WINDOWS_URL" --sha256 "$WINDOWS_SHA" .sdk
+          fi
+          sdk="$PWD/.sdk/FreeIDE-plugin-sdk-0.2.0-$PLUGIN_TARGET"
           if [[ "$PLUGIN_TARGET" == android-arm64 ]]; then
             python tools/plugin.py build "$PLUGIN_TARGET" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
-              --ndk "$ANDROID_HOME/ndk/29.0.14206865" --build-dir build --output dist
+              --ndk "$ANDROID_HOME/ndk/29.0.14206865" --build-dir build-native --package-only
           else
             python tools/plugin.py build "$PLUGIN_TARGET" --sdk "$sdk" --huxerui "$HUXERUI_HOME" \
-              --build-dir build --output dist
+              --build-dir build-native --package-only
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: plugin-${{ matrix.platform }}
-          path: dist/*
+          name: native-directory-${{ matrix.platform }}
+          path: build-native/packages/freeide-side-panel/${{ matrix.configuration }}/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-provenance-${{ matrix.platform }}
+          path: build-native/build-provenance.json
           if-no-files-found: error
           retention-days: 14

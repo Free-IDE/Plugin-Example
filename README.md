@@ -1,65 +1,56 @@
 # FreeIDE Plugin Example
 
-An independent native plugin example for [FreeIDE](https://github.com/Free-IDE/FreeIDE). The repository is [Free-IDE/Plugin-Example](https://github.com/Free-IDE/Plugin-Example); an existing local checkout may still be named `FreeIDE-Plugin-SidePanel`.
+Independent native plugin example for [FreeIDE](https://github.com/Free-IDE/FreeIDE), maintained in [Free-IDE/Plugin-Example](https://github.com/Free-IDE/Plugin-Example). The local checkout may retain the old side-panel directory name.
 
-The plugin contributes **Left counter** and **Right counter** to the workbench. Each mount owns its own counter. **Add one** and **Reset** demonstrate HuxerUI controls, reactive state, two factories at one extension point, and a default glyph on the right panel. The existing example intentionally exports null activation/deactivation hooks.
+Version **0.2.0** targets the new native FreeIDE SDK **0.2.0** and upstream FullPluginKit `hpk`. It contributes **Left counter** and **Right counter**, with independent state and **Add one** / **Reset** controls. The counter source and intentional null activation hooks are unchanged.
 
-Start with [the developer guide](docs/development.md) for compatibility, lifecycle, UI/custom drawing, project context, file handlers, icon themes, debugging, packaging, and release boundaries. AI coding agents should read [AGENTS.md](AGENTS.md) first. [Compiled API recipes](examples/api_recipes.cpp) supplement the runnable [counter](side_panel.cpp).
+This is a breaking packaging migration. Native `.hpk` bundles require the corresponding new FreeIDE runtime. SDK 0.1.0, Python packers, legacy FPK extraction, and the former schema-2 preview tooling are outside the active build flow.
 
 ## Build independently
 
-Use Python 3.10+, CMake 3.24+, the released FreeIDE plugin SDK ZIP, and HuxerUI 0.5.5. No FreeIDE source checkout, host build, marketplace service, or other plugin is needed. [sdk-lock.json](sdk-lock.json) pins the actual v0.1.0 ZIPs and their SHA-256 digests. The tooling checks the archive, `sdk.json`, ABI stamp, HuxerUI version, NDK, and final manifest.
+Use Python 3.10+, CMake 3.24+, HuxerUI 0.5.5, and an explicitly selected native SDK directory. No host source checkout or host build is required. The SDK 0.2.0 release is not yet publicly pinned here. [sdk-lock.json](sdk-lock.json) and [the historical packer fixture](tools/vendor/README.md) retain their original 0.1.0 bytes for historical verification only.
 
-Run from this repository root. The SDK destination must not exist; package outputs are exclusive and will not replace existing FPKs.
-
-Windows x64, with Visual Studio 2022/MSVC v143 and shared HuxerUI SDK:
+Windows x64 with Visual Studio 2022, shared HuxerUI, and the SDK's actual native `hpk.exe`:
 
 ```powershell
-python tools/plugin.py fetch windows-x86_64 .sdk
 python tools/plugin.py build windows-x86_64 `
-  --sdk .sdk/FreeIDE-plugin-sdk-0.1.0-windows-x86_64 `
+  --sdk C:/path/to/FreeIDE-plugin-sdk-0.2.0-windows-x86_64 `
   --huxerui C:/path/to/huxerui-sdk-0.5.5 `
-  --build-dir build-windows --output dist
+  --build-dir build-native-windows --output dist-native
 ```
 
-Android arm64, with Ninja, HuxerUI 0.5.5 SDK including Android files, and NDK 29.0.14206865:
+Android arm64 with Ninja, matching Android HuxerUI, and the exact NDK declared by the SDK:
 
 ```sh
-python3 tools/plugin.py fetch android-arm64 .sdk
 python3 tools/plugin.py build android-arm64 \
-  --sdk .sdk/FreeIDE-plugin-sdk-0.1.0-android-arm64 \
+  --sdk /path/to/FreeIDE-plugin-sdk-0.2.0-android-arm64 \
   --huxerui /path/to/huxerui-sdk-0.5.5 \
-  --ndk /path/to/android-sdk/ndk/29.0.14206865 \
-  --build-dir build-android --output dist
+  --ndk /path/to/ndk/29.0.14206865 \
+  --build-dir build-native-android --package-only
 ```
 
-Use separate fetch destinations when fetching both platforms. Android builds use `arm64-v8a`, `android-23`, `c++_shared`, and `RelWithDebInfo`; Windows uses `Release`. The output is a platform-specific `.fpk` and a `.provenance.json` recording source commit, dirty state, SDK checksum and metadata, tools, and package SHA-256. The scripts never build the host. Direct CMake instructions and packaging details are in [the guide](docs/development.md).
+`--package-only` produces the generated directory and build provenance without executing a packer. To create a bundle, select the **upstream native hpk executable for the build machine**; a cross-build may need `--hpk /path/to/native/hpk`. The generated module retains its SDK target and ABI. The tooling reads SDK metadata and ABI stamps, checks the generated manifest, and compiles the API recipes. Raw Windows development SDK directories without `sdk.json` are accepted explicitly; Android needs actual metadata for its NDK/runtime.
 
-## Optional multi-platform preview
-
-A separate **unreleased preview** path combines the two generated package directories into one schema-2 `.fpk`. It requires the next FreeIDE reader; **FreeIDE v0.1.0 cannot install this bundle**. The released SDK builds and ABI checks above remain the source of each native module. No SDK upgrade or new ABI is implied.
+Combine both generated directories directly:
 
 ```sh
-python3 tools/plugin.py combine dist/side-panel-multiplatform-preview.fpk \
-  build-windows/packages/freeide-side-panel/Release \
-  build-android/packages/freeide-side-panel/RelWithDebInfo
+python3 tools/plugin.py bundle --hpk /path/to/upstream/hpk \
+  --output dist-native/side-panel-0.2.0.hpk \
+  build-native-windows/packages/freeide-side-panel/Release \
+  build-native-android/packages/freeide-side-panel/RelWithDebInfo
 ```
 
-Create the output parent directory first. Both package directories must have identical common plugin metadata, resources and license notices. The preview has one common manifest and an `artifacts` array with exact `target`, `cpp_abi` and `module` for each build; the next reader selects the unique matching artifact automatically. See [preview packaging](docs/development.md#multi-platform-preview-next-reader-only) for the format, constraints and offline checks.
+This invokes `hpk bundle` directly. Use fresh output paths. Keep common metadata, resources and notices identical across builds; never relabel target/ABI values. The native tool owns bundle format and validation. Its current bundle contains runtime payload only, so the wrapper distributes `LICENSE` and `LICENSE-Lib-PluginKit.txt` as legal sidecars beside the `.hpk`; keep all three files together. The manual preview uploads these sidecars and checksums them too.
 
-The manual [Multi-platform FPK preview workflow](.github/workflows/multiplatform-preview.yml) reuses the existing Windows/Android builds, verifies their same-run provenance, safely extracts their bounded FPKs, and uploads one combined preview FPK with provenance and checksums as a workflow artifact. It creates no GitHub Release. The tag workflow continues to create a draft containing two legacy platform-specific packages for released clients.
-
-## Install and verify
-
-In the matching FreeIDE host, open **File actions → Plugins → Install plugin…**, choose the `.fpk`, and approve it. Native plugins execute inside the host process with its permissions. Open both counters and increment each independently. Disable or remove the package with a panel open to exercise detachment. Test restart/update and incompatible-package rejection before distributing a plugin.
-
-## CI and releases
+## Verify and preview
 
 ```sh
 python3 tools/plugin.py validate
 python3 -m unittest discover -s tests -v
 ```
 
-These offline checks validate example metadata and exercise a byte-pinned copy of the released packer, including rejection cases. CI separately builds Windows x64 and Android arm64 using released SDK ZIPs; it never checks out FreeIDE. Both builds also compile the documentation recipes.
+[The manual native preview workflow](.github/workflows/multiplatform-preview.yml) requires actual Windows/Android SDK ZIP HTTPS URLs and SHA-256 values. It verifies each download, builds independently, transfers generated package directories, and uses the **same downloaded Windows SDK's `hpk.exe`** to create one `.hpk`. It uploads workflow artifacts only. Build provenance is available as separate artifacts. It creates no release.
 
-The tag workflow validates `v<project version>`, builds both packages, checks package contents and provenance against the tag commit, and creates **a new draft release** with uploaded-byte verification and `SHA256SUMS`. It refuses any existing release, including drafts, and never overwrites assets. See [release instructions](docs/development.md#releasing) before making a tag. A workflow build does not prove GUI behavior; complete host tests and review the draft before publishing. No release is created by editing or running the offline checks locally.
+[The tag workflow](.github/workflows/release.yml) is deliberately paused with a failing release gate until published native SDK 0.2.0 assets have been inspected and pinned. It cannot build from historical SDK pins or upload legacy assets. Do not tag a release yet. Adding real pins and reviewed native release/provenance checks is a separate follow-up after SDK publication; no fabricated checksum or assumed future URL is present.
+
+Install the resulting `.hpk` in a matching new FreeIDE host, approve it, open both counters, check independent state, disable/remove with panels open, restart/update, and reject incompatible/corrupt bundles. A compile or bundle result does not establish runtime behavior. See [the developer guide](docs/development.md) and [agent instructions](AGENTS.md).
