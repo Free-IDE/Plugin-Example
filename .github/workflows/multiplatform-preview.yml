@@ -1,29 +1,42 @@
-name: Multi-platform FPK preview (next reader only)
+name: Native HPK preview
 
 on:
   workflow_dispatch:
+    inputs:
+      windows_sdk_url:
+        description: Actual native SDK 0.2.0 Windows ZIP HTTPS URL
+        required: true
+        type: string
+      windows_sdk_sha256:
+        description: Actual Windows SDK ZIP SHA-256
+        required: true
+        type: string
+      android_sdk_url:
+        description: Actual native SDK 0.2.0 Android ZIP HTTPS URL
+        required: true
+        type: string
+      android_sdk_sha256:
+        description: Actual Android SDK ZIP SHA-256
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
-  validate:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python tools/plugin.py validate
-      - run: python -m unittest discover -s tests -v
   packages:
-    needs: validate
     uses: ./.github/workflows/build.yml
+    with:
+      windows_sdk_url: ${{ inputs.windows_sdk_url }}
+      windows_sdk_sha256: ${{ inputs.windows_sdk_sha256 }}
+      android_sdk_url: ${{ inputs.android_sdk_url }}
+      android_sdk_sha256: ${{ inputs.android_sdk_sha256 }}
   preview:
     needs: packages
-    runs-on: ubuntu-24.04
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,20 +46,26 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          pattern: plugin-*
-          path: legacy-inputs
-          merge-multiple: true
-      - name: Verify same-run inputs and combine one schema-2 preview
+          name: native-directory-windows-x86_64
+          path: inputs/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-directory-android-arm64
+          path: inputs/android
+      - name: Fetch exact Windows SDK tool and bundle generated directories
         env:
-          SOURCE_COMMIT: ${{ github.sha }}
-          SOURCE_RUN: ${{ github.run_id }}
-        run: >-
-          python tools/multiplatform_preview.py legacy-inputs
-          dist/side-panel-multiplatform-preview.fpk
-          --commit "$SOURCE_COMMIT" --run-id "$SOURCE_RUN"
+          SDK_URL: ${{ inputs.windows_sdk_url }}
+          SDK_SHA: ${{ inputs.windows_sdk_sha256 }}
+        run: |
+          set -euo pipefail
+          python tools/plugin.py fetch --url "$SDK_URL" --sha256 "$SDK_SHA" .sdk
+          sdk="$PWD/.sdk/FreeIDE-plugin-sdk-0.2.0-windows-x86_64"
+          python tools/plugin.py bundle --hpk "$sdk/hpk.exe" \
+            --output dist/side-panel-0.2.0.hpk inputs/windows inputs/android
+          python -c 'from pathlib import Path; import hashlib; paths=sorted(Path("dist").iterdir()); Path("dist/SHA256SUMS").write_text("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.name+"\n" for p in paths))'
       - uses: actions/upload-artifact@v4
         with:
-          name: plugin-multiplatform-preview-next-reader-only
+          name: plugin-native-preview
           path: dist/*
           if-no-files-found: error
           retention-days: 14

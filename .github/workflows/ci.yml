@@ -21,6 +21,3 @@ jobs:
           python-version: '3.12'
       - run: python tools/plugin.py validate
       - run: python -m unittest discover -s tests -v
-  packages:
-    needs: offline
-    uses: ./.github/workflows/build.yml
